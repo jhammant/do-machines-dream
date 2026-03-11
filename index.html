@@ -1,0 +1,789 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Do Machines Dream? — RL & Human Dreaming</title>
+<meta name="description" content="Five papers at the intersection of reinforcement learning and human dreaming — and why the parallels are precise enough to matter in both directions.">
+<meta property="og:title" content="Do Machines Dream? — RL & Human Dreaming">
+<meta property="og:description" content="Five papers at the intersection of reinforcement learning and human dreaming — and why the parallels are precise enough to matter in both directions.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://jhammant.github.io/do-machines-dream/">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,300;1,400&family=JetBrains+Mono:wght@300;400&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #05080f;
+    --bg2: #080c18;
+    --cyan: #4df0e0;
+    --amber: #f0b84d;
+    --violet: #9d7dff;
+    --muted: #3a4560;
+    --text: #c8d4e8;
+    --text-dim: #6a7a9a;
+    --card-bg: rgba(12, 18, 35, 0.85);
+    --border: rgba(77, 240, 224, 0.12);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Cormorant Garamond', Georgia, serif;
+    font-size: 18px;
+    line-height: 1.7;
+    overflow-x: hidden;
+  }
+
+  /* ─── Canvas ─── */
+  #canvas {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    opacity: 0.45;
+  }
+
+  /* ─── Layout ─── */
+  .page { position: relative; z-index: 1; }
+
+  section {
+    max-width: 860px;
+    margin: 0 auto;
+    padding: 0 2rem;
+  }
+
+  /* ─── Hero ─── */
+  #hero {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: flex-start;
+    max-width: 860px;
+    margin: 0 auto;
+    padding: 6rem 2rem 4rem;
+  }
+
+  .eyebrow {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.72rem;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: var(--cyan);
+    margin-bottom: 1.5rem;
+    opacity: 0;
+    animation: fadeUp 0.8s 0.2s forwards;
+  }
+
+  h1 {
+    font-size: clamp(3rem, 7vw, 5.5rem);
+    font-weight: 300;
+    line-height: 1.05;
+    letter-spacing: -0.02em;
+    color: #e8f0ff;
+    margin-bottom: 1.8rem;
+    opacity: 0;
+    animation: fadeUp 0.9s 0.4s forwards;
+  }
+
+  h1 em {
+    font-style: italic;
+    color: var(--cyan);
+  }
+
+  .hero-sub {
+    font-size: 1.2rem;
+    color: var(--text-dim);
+    max-width: 560px;
+    font-weight: 300;
+    opacity: 0;
+    animation: fadeUp 0.9s 0.6s forwards;
+  }
+
+  .scroll-hint {
+    margin-top: 4rem;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.65rem;
+    letter-spacing: 0.18em;
+    color: var(--muted);
+    text-transform: uppercase;
+    display: flex;
+    align-items: center;
+    gap: 0.8rem;
+    opacity: 0;
+    animation: fadeUp 0.8s 1.2s forwards;
+  }
+
+  .scroll-hint::after {
+    content: '';
+    display: block;
+    width: 40px;
+    height: 1px;
+    background: var(--muted);
+    animation: lineGrow 1s 1.8s both;
+  }
+
+  /* ─── Section header ─── */
+  .section-label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.65rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--cyan);
+    margin-bottom: 0.6rem;
+  }
+
+  h2 {
+    font-size: clamp(1.8rem, 4vw, 2.6rem);
+    font-weight: 300;
+    color: #dde8ff;
+    margin-bottom: 1.2rem;
+    line-height: 1.2;
+  }
+
+  .intro-text {
+    color: var(--text-dim);
+    font-size: 1.05rem;
+    margin-bottom: 4rem;
+    max-width: 640px;
+  }
+
+  /* ─── Papers ─── */
+  #papers { padding: 6rem 2rem 2rem; }
+
+  .paper-card {
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    margin-bottom: 1.2rem;
+    background: var(--card-bg);
+    backdrop-filter: blur(8px);
+    overflow: hidden;
+    transition: border-color 0.3s;
+  }
+
+  .paper-card:hover { border-color: rgba(77, 240, 224, 0.3); }
+  .paper-card.open { border-color: rgba(77, 240, 224, 0.4); }
+
+  .paper-header {
+    padding: 1.6rem 2rem;
+    cursor: pointer;
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    gap: 1.2rem;
+    align-items: start;
+    user-select: none;
+  }
+
+  .paper-num {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.65rem;
+    color: var(--cyan);
+    opacity: 0.6;
+    padding-top: 0.3rem;
+    min-width: 2rem;
+  }
+
+  .paper-title-block {}
+
+  .paper-title {
+    font-size: 1.15rem;
+    font-weight: 400;
+    color: #dde8ff;
+    line-height: 1.3;
+    margin-bottom: 0.3rem;
+  }
+
+  .paper-meta {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.62rem;
+    color: var(--text-dim);
+    letter-spacing: 0.08em;
+  }
+
+  .paper-tag {
+    display: inline-block;
+    padding: 0.15rem 0.6rem;
+    border-radius: 2px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.58rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    margin-left: 0.5rem;
+  }
+
+  .tag-rl { background: rgba(77, 240, 224, 0.1); color: var(--cyan); }
+  .tag-neuro { background: rgba(157, 125, 255, 0.1); color: var(--violet); }
+  .tag-memory { background: rgba(240, 184, 77, 0.1); color: var(--amber); }
+  .tag-survey { background: rgba(200, 212, 232, 0.08); color: var(--text-dim); }
+
+  .paper-chevron {
+    width: 20px;
+    height: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-dim);
+    transition: transform 0.35s ease, color 0.3s;
+    padding-top: 0.25rem;
+    flex-shrink: 0;
+  }
+
+  .paper-card.open .paper-chevron {
+    transform: rotate(180deg);
+    color: var(--cyan);
+  }
+
+  .paper-body {
+    max-height: 0;
+    overflow: hidden;
+    transition: max-height 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  .paper-card.open .paper-body { max-height: 1200px; }
+
+  .paper-content {
+    padding: 0 2rem 2rem 4.2rem;
+    border-top: 1px solid var(--border);
+    padding-top: 1.6rem;
+  }
+
+  .paper-content p { color: var(--text); font-size: 1rem; margin-bottom: 1rem; line-height: 1.75; }
+  .paper-content p:last-child { margin-bottom: 0; }
+
+  .highlight-box {
+    border-left: 2px solid var(--cyan);
+    padding: 0.8rem 1.2rem;
+    margin: 1.2rem 0;
+    background: rgba(77, 240, 224, 0.04);
+    font-style: italic;
+    color: var(--text-dim);
+    font-size: 0.95rem;
+  }
+
+  .rl-parallel {
+    display: flex;
+    gap: 0.8rem;
+    align-items: flex-start;
+    background: rgba(157, 125, 255, 0.06);
+    border: 1px solid rgba(157, 125, 255, 0.2);
+    border-radius: 3px;
+    padding: 1rem 1.2rem;
+    margin: 1.2rem 0;
+    font-size: 0.9rem;
+  }
+
+  .rl-parallel-label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.6rem;
+    letter-spacing: 0.15em;
+    color: var(--violet);
+    text-transform: uppercase;
+    white-space: nowrap;
+    padding-top: 0.15rem;
+    min-width: 60px;
+  }
+
+  .rl-parallel-text { color: var(--text-dim); line-height: 1.6; }
+
+  /* ─── Sleep phases table ─── */
+  #mapping { padding: 5rem 2rem; }
+
+  .mapping-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 1px;
+    background: var(--border);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    overflow: hidden;
+    margin-top: 2.5rem;
+  }
+
+  .map-cell {
+    background: var(--card-bg);
+    padding: 1.4rem 1.6rem;
+    transition: background 0.3s;
+  }
+
+  .map-cell:hover { background: rgba(77, 240, 224, 0.04); }
+
+  .map-cell.header {
+    background: rgba(77, 240, 224, 0.05);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.62rem;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--cyan);
+    padding: 1rem 1.6rem;
+  }
+
+  .phase-name {
+    font-size: 1rem;
+    color: #dde8ff;
+    margin-bottom: 0.3rem;
+    font-weight: 400;
+  }
+
+  .phase-bio {
+    font-size: 0.82rem;
+    color: var(--text-dim);
+    margin-bottom: 0.6rem;
+    line-height: 1.5;
+  }
+
+  .phase-rl {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.7rem;
+    color: var(--violet);
+    padding: 0.2rem 0.6rem;
+    background: rgba(157, 125, 255, 0.08);
+    border-radius: 2px;
+    display: inline-block;
+  }
+
+  /* ─── Big idea ─── */
+  #insight { padding: 5rem 2rem 8rem; }
+
+  .big-quote {
+    font-size: clamp(1.5rem, 3.5vw, 2.2rem);
+    font-style: italic;
+    font-weight: 300;
+    line-height: 1.4;
+    color: #c8d4e8;
+    max-width: 680px;
+    border-left: 2px solid var(--amber);
+    padding-left: 2rem;
+    margin: 2rem 0 3rem;
+  }
+
+  .big-quote span { color: var(--amber); }
+
+  .closing-text {
+    color: var(--text-dim);
+    font-size: 1rem;
+    max-width: 620px;
+    line-height: 1.8;
+  }
+
+  /* ─── Nav dots ─── */
+  .nav-dots {
+    position: fixed;
+    right: 1.8rem;
+    top: 50%;
+    transform: translateY(-50%);
+    display: flex;
+    flex-direction: column;
+    gap: 0.7rem;
+    z-index: 100;
+  }
+
+  .nav-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--muted);
+    cursor: pointer;
+    transition: background 0.3s, transform 0.3s;
+  }
+
+  .nav-dot.active {
+    background: var(--cyan);
+    transform: scale(1.4);
+  }
+
+  /* ─── Animations ─── */
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(18px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  @keyframes lineGrow {
+    from { width: 0; }
+    to   { width: 40px; }
+  }
+
+  .reveal {
+    opacity: 0;
+    transform: translateY(24px);
+    transition: opacity 0.7s ease, transform 0.7s ease;
+  }
+
+  .reveal.visible {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  /* ─── Responsive ─── */
+  @media (max-width: 640px) {
+    .mapping-grid { grid-template-columns: 1fr; }
+    .nav-dots { display: none; }
+    .paper-content { padding-left: 1.2rem; }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="canvas"></canvas>
+
+<nav class="nav-dots" id="navDots">
+  <div class="nav-dot active" data-target="hero" title="Intro"></div>
+  <div class="nav-dot" data-target="papers" title="Papers"></div>
+  <div class="nav-dot" data-target="mapping" title="Mapping"></div>
+  <div class="nav-dot" data-target="insight" title="Insight"></div>
+</nav>
+
+<div class="page">
+
+  <!-- HERO -->
+  <div id="hero">
+    <div class="eyebrow">Neuroscience × Machine Learning</div>
+    <h1>Do Machines<br><em>Dream</em>?</h1>
+    <p class="hero-sub">Five papers at the intersection of reinforcement learning and human dreaming — and why the parallels are precise enough to matter in both directions.</p>
+    <div class="scroll-hint">Scroll to explore</div>
+  </div>
+
+  <!-- PAPERS -->
+  <section id="papers">
+    <div class="reveal">
+      <div class="section-label">The Research</div>
+      <h2>Five Papers, One Story</h2>
+      <p class="intro-text">Each paper approaches the question from a different angle — evolutionary biology, computational neuroscience, deep learning theory — but they converge on the same underlying insight.</p>
+    </div>
+
+    <!-- Paper 1 -->
+    <div class="paper-card reveal" id="card-1">
+      <div class="paper-header" onclick="toggleCard('card-1')">
+        <div class="paper-num">01</div>
+        <div class="paper-title-block">
+          <div class="paper-title">The Overfitted Brain Hypothesis<span class="paper-tag tag-neuro">Neuroscience</span><span class="paper-tag tag-rl">Deep Learning</span></div>
+          <div class="paper-meta">Erik Hoel · Patterns (Cell Press) · 2021</div>
+        </div>
+        <div class="paper-chevron">
+          <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+            <path d="M2 5l5 5 5-5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+      </div>
+      <div class="paper-body">
+        <div class="paper-content">
+          <p>This is the conceptual centrepiece. Hoel starts from a well-known failure mode in deep learning: <em>overfitting</em>. Train a neural network too long on the same data and it memorises the training set rather than learning general rules — it becomes brittle, perfect at what it's seen and useless at anything new.</p>
+          <p>His argument is that the biological brain faces exactly the same problem. Every day you experience a highly biased, repetitive sample of reality — your commute, your desk, your routines. If the brain simply consolidated all of this faithfully, you'd become an excellent memoriser of your specific life and a poor reasoner about novel situations.</p>
+          <div class="highlight-box">Dreams, under this hypothesis, are the brain's regularisation mechanism — the biological equivalent of data augmentation.</div>
+          <p>During sleep, the brain generates noisy, distorted, recombined versions of experience. The <em>strangeness</em> of dreams isn't a bug — it's the mechanism. Strange dream scenarios force the brain to generalize its models rather than memorise the day.</p>
+          <p>The supporting evidence is striking: the most reliable way to induce dreams about a task is to perform it repetitively. Tetris players dream of falling blocks; ski-simulator subjects dream of slopes. This is precisely when the regularisation signal is most needed.</p>
+          <div class="rl-parallel">
+            <div class="rl-parallel-label">RL Link</div>
+            <div class="rl-parallel-text">The noise in dreams corresponds directly to <strong>data augmentation</strong> in deep RL — artificially injecting variation into training data to prevent policies from overfitting to seen trajectories.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Paper 2 -->
+    <div class="paper-card reveal" id="card-2">
+      <div class="paper-header" onclick="toggleCard('card-2')">
+        <div class="paper-num">02</div>
+        <div class="paper-title-block">
+          <div class="paper-title">Biologically Plausible Model-Based RL via Dreaming<span class="paper-tag tag-rl">RL</span></div>
+          <div class="paper-meta">Scientific Reports · 2024</div>
+        </div>
+        <div class="paper-chevron">
+          <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+            <path d="M2 5l5 5 5-5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+      </div>
+      <div class="paper-body">
+        <div class="paper-content">
+          <p>One of the oldest problems in RL is sample efficiency. Biological agents learn complex behaviours from a handful of experiences; most RL algorithms require millions of environment interactions. The leading AI solution is <em>model-based RL</em>: rather than always interacting with the real world, the agent builds an internal world model and "dreams" inside it.</p>
+          <p>This paper implements that architecture in a biologically plausible <em>spiking</em> neural network — closer to how real neurons operate. The dreaming phase is literally the agent running rollouts inside its learned world model rather than the environment.</p>
+          <div class="highlight-box">The key finding: even a noisy, imperfect internal model produces significant gains. The agent doesn't need a perfect simulation to benefit from dreaming in it.</div>
+          <p>This maps directly onto human dreams, which are famously imperfect reconstructions of reality. The brain doesn't need accurate replay — it just needs a good-enough generative model to practice in. They benchmark on Atari 100k, a test requiring agents to learn from only 100,000 steps — roughly two hours of play.</p>
+          <div class="rl-parallel">
+            <div class="rl-parallel-label">RL Link</div>
+            <div class="rl-parallel-text">Dreaming = <strong>model-based rollouts</strong>. The imperfection of the internal world model mirrors the imperfection of human dreams — and both still produce learning gains.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Paper 3 -->
+    <div class="paper-card reveal" id="card-3">
+      <div class="paper-header" onclick="toggleCard('card-3')">
+        <div class="paper-num">03</div>
+        <div class="paper-title-block">
+          <div class="paper-title">Adversarial Dreaming and Cortical Representations<span class="paper-tag tag-neuro">Neuroscience</span><span class="paper-tag tag-rl">GANs</span></div>
+          <div class="paper-meta">PMC / eLife</div>
+        </div>
+        <div class="paper-chevron">
+          <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+            <path d="M2 5l5 5 5-5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+      </div>
+      <div class="paper-body">
+        <div class="paper-content">
+          <p>This is the most technically sophisticated model, structured around three distinct brain states — wakefulness, NREM sleep, and REM sleep — each with a distinct computational role:</p>
+          <p><strong style="color:#dde8ff">Wakefulness</strong> — the brain takes in real sensory data and updates its feedforward representations. Analogous to the forward pass in a neural network.</p>
+          <p><strong style="color:#dde8ff">NREM sleep</strong> — the brain replays and consolidates the day's experiences. Analogous to experience replay in RL, stabilising what was learned.</p>
+          <p><strong style="color:#dde8ff">REM sleep</strong> — rather than replaying, the brain generates novel synthetic experiences using its top-down generative pathways.</p>
+          <div class="highlight-box">The authors model REM sleep as functioning like the generator in a GAN. Adversarial pressure between generated and real experience drives the extraction of deep semantic concepts rather than shallow memorisation.</div>
+          <p>The model makes a specific, testable prediction: plasticity should occur in <em>both</em> bottom-up and top-down pathways during REM, distinguishing it from earlier Wake-Sleep models that only train one direction.</p>
+          <div class="rl-parallel">
+            <div class="rl-parallel-label">RL Link</div>
+            <div class="rl-parallel-text">REM dreaming = the <strong>generator in a GAN</strong>. The adversarial loop between generated experience and cortical representation learning is structurally identical to how GANs train discriminators.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Paper 4 -->
+    <div class="paper-card reveal" id="card-4">
+      <div class="paper-header" onclick="toggleCard('card-4')">
+        <div class="paper-num">04</div>
+        <div class="paper-title-block">
+          <div class="paper-title">Hebbian Unlearning — Dreaming Neural Networks<span class="paper-tag tag-memory">Memory</span></div>
+          <div class="paper-meta">Neural Networks (ScienceDirect) · 2019</div>
+        </div>
+        <div class="paper-chevron">
+          <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+            <path d="M2 5l5 5 5-5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+      </div>
+      <div class="paper-body">
+        <div class="paper-content">
+          <p>This paper works with Hopfield networks — classic associative memory models — and asks how the brain avoids their major failure mode: <em>spurious memories</em>. These are false attractors that emerge when too many patterns are stored and start interfering with each other, corrupting recall.</p>
+          <p>The solution maps onto the two phases of sleep with mathematical precision:</p>
+          <p><strong style="color:#dde8ff">Slow-wave sleep (NREM)</strong> — consolidation, strengthening the signal of genuine stored patterns.</p>
+          <p><strong style="color:#dde8ff">REM sleep</strong> — Hebbian <em>unlearning</em>, weakening the spurious attractors that have emerged from interference between memories.</p>
+          <div class="highlight-box">The brain isn't just archiving the day during sleep. It is actively cleaning up its own weight matrix — removing noise and sharpening the boundaries between distinct memories.</div>
+          <p>The paper proves analytically that this alternating consolidate-then-prune cycle converges toward an optimal memory representation with high probability.</p>
+          <div class="rl-parallel">
+            <div class="rl-parallel-label">RL Link</div>
+            <div class="rl-parallel-text">This is the biological solution to <strong>catastrophic forgetting</strong> — one of the hardest open problems in continual RL. The sleep cycle's alternating consolidation and pruning is what lets the brain keep learning without overwriting the past.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Paper 5 -->
+    <div class="paper-card reveal" id="card-5">
+      <div class="paper-header" onclick="toggleCard('card-5')">
+        <div class="paper-num">05</div>
+        <div class="paper-title-block">
+          <div class="paper-title">Advanced RL and Brain Neuroscience — A Survey<span class="paper-tag tag-survey">Survey</span></div>
+          <div class="paper-meta">Research (Science Partner Journals)</div>
+        </div>
+        <div class="paper-chevron">
+          <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+            <path d="M2 5l5 5 5-5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+      </div>
+      <div class="paper-body">
+        <div class="paper-content">
+          <p>This survey provides the broader context for all of the above. Its core thesis is that the relationship between RL and neuroscience isn't merely analogical — it's <em>bidirectional and mechanistic</em>.</p>
+          <p>Neuroscience gave RL its most important ideas: dopamine-based temporal difference learning, hierarchical goal structures, attention mechanisms, and the hippocampus-cortex system for memory consolidation. In return, RL models have given neuroscientists precise, testable hypotheses about what individual neurons are computing during decision-making.</p>
+          <div class="highlight-box">Neither field is just borrowing metaphors from the other. They are describing the same underlying computational problems at different levels of abstraction.</div>
+          <p>Most relevant to dreaming: the survey's treatment of the hippocampus-cortex memory system, which moves memories from fast episodic storage (hippocampus) to slow generalised storage (cortex) during sleep. This maps almost directly onto modern model-based RL, where a fast-learning world model generates experience that slowly shapes a more stable policy.</p>
+          <div class="rl-parallel">
+            <div class="rl-parallel-label">RL Link</div>
+            <div class="rl-parallel-text">Hippocampus → Cortex during sleep = <strong>fast world model → stable policy</strong> in model-based RL. The architectural parallel is precise, not metaphorical.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- MAPPING -->
+  <section id="mapping">
+    <div class="reveal">
+      <div class="section-label">The Unified Picture</div>
+      <h2>Sleep Phases as RL Operations</h2>
+      <p class="intro-text">Taken together, the papers map each phase of sleep onto a known operation in reinforcement learning with surprising precision.</p>
+    </div>
+
+    <div class="mapping-grid reveal">
+      <div class="map-cell header">Phase</div>
+      <div class="map-cell header">What the Brain Does</div>
+      <div class="map-cell header">RL Analogue</div>
+
+      <div class="map-cell">
+        <div class="phase-name">Wakefulness</div>
+      </div>
+      <div class="map-cell">
+        <div class="phase-bio">Takes in sensory input, forms episodic memories, updates feedforward representations.</div>
+      </div>
+      <div class="map-cell">
+        <div class="phase-rl">On-policy experience collection</div>
+      </div>
+
+      <div class="map-cell">
+        <div class="phase-name">NREM / Slow-wave</div>
+      </div>
+      <div class="map-cell">
+        <div class="phase-bio">Replays and consolidates experiences. Moves memories from hippocampus to cortex. Strengthens genuine patterns.</div>
+      </div>
+      <div class="map-cell">
+        <div class="phase-rl">Experience replay · Memory consolidation</div>
+      </div>
+
+      <div class="map-cell">
+        <div class="phase-name">REM Sleep</div>
+      </div>
+      <div class="map-cell">
+        <div class="phase-bio">Generates novel synthetic experiences. Adversarial dreaming extracts semantic concepts. Prunes spurious memories.</div>
+      </div>
+      <div class="map-cell">
+        <div class="phase-rl">World model rollouts · Data augmentation · GAN generation</div>
+      </div>
+
+      <div class="map-cell">
+        <div class="phase-name">Full Sleep Cycle</div>
+      </div>
+      <div class="map-cell">
+        <div class="phase-bio">Alternates consolidation and pruning. Prevents new learning from corrupting old. Enables continual skill acquisition.</div>
+      </div>
+      <div class="map-cell">
+        <div class="phase-rl">Preventing catastrophic forgetting in continual learning</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- INSIGHT -->
+  <section id="insight">
+    <div class="reveal">
+      <div class="section-label">The Implication</div>
+      <h2>The Noise Is the Feature</h2>
+    </div>
+    <div class="big-quote reveal">
+      An RL agent that only dreamed <span>accurate replays</span> of its experience would overfit just as badly as one that didn't dream at all.
+    </div>
+    <p class="closing-text reveal">
+      The most provocative claim, from Hoel's paper in particular, is that the <em>strangeness</em> of dreams is not an accident or artefact — it's the actual mechanism. The brain needs to generate distorted, recombined, sometimes absurd versions of experience precisely because accurate replay isn't enough. You don't generalise by watching the same movie twice.<br><br>
+      These five papers, taken together, suggest that biological intelligence and artificial intelligence have converged — through very different paths — on the same solution to the same problem: a nightly offline phase of replay, generation, and pruning that makes learning durable, general, and robust. The dream is doing work.
+    </p>
+  </section>
+
+</div>
+
+<script>
+// ─── Neural network canvas ───
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+let W, H, nodes = [], connections = [];
+
+function resize() {
+  W = canvas.width = window.innerWidth;
+  H = canvas.height = window.innerHeight;
+}
+
+function initNodes() {
+  nodes = [];
+  const count = Math.floor((W * H) / 22000);
+  for (let i = 0; i < count; i++) {
+    nodes.push({
+      x: Math.random() * W,
+      y: Math.random() * H,
+      vx: (Math.random() - 0.5) * 0.25,
+      vy: (Math.random() - 0.5) * 0.25,
+      r: Math.random() * 1.5 + 0.5,
+      pulse: Math.random() * Math.PI * 2,
+      pulseSpeed: 0.008 + Math.random() * 0.012
+    });
+  }
+}
+
+function drawFrame() {
+  ctx.clearRect(0, 0, W, H);
+
+  // Update and draw nodes
+  nodes.forEach(n => {
+    n.x += n.vx;
+    n.y += n.vy;
+    n.pulse += n.pulseSpeed;
+    if (n.x < 0 || n.x > W) n.vx *= -1;
+    if (n.y < 0 || n.y > H) n.vy *= -1;
+
+    const alpha = 0.35 + 0.2 * Math.sin(n.pulse);
+    ctx.beginPath();
+    ctx.arc(n.x, n.y, n.r, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(77, 240, 224, ${alpha})`;
+    ctx.fill();
+  });
+
+  // Connections
+  for (let i = 0; i < nodes.length; i++) {
+    for (let j = i + 1; j < nodes.length; j++) {
+      const dx = nodes[i].x - nodes[j].x;
+      const dy = nodes[i].y - nodes[j].y;
+      const dist = Math.sqrt(dx*dx + dy*dy);
+      const maxDist = 120;
+      if (dist < maxDist) {
+        const alpha = (1 - dist / maxDist) * 0.12;
+        ctx.beginPath();
+        ctx.moveTo(nodes[i].x, nodes[i].y);
+        ctx.lineTo(nodes[j].x, nodes[j].y);
+        ctx.strokeStyle = `rgba(77, 240, 224, ${alpha})`;
+        ctx.lineWidth = 0.5;
+        ctx.stroke();
+      }
+    }
+  }
+
+  requestAnimationFrame(drawFrame);
+}
+
+resize();
+initNodes();
+drawFrame();
+window.addEventListener('resize', () => { resize(); initNodes(); });
+
+// ─── Card toggle ───
+function toggleCard(id) {
+  const card = document.getElementById(id);
+  const isOpen = card.classList.contains('open');
+  document.querySelectorAll('.paper-card.open').forEach(c => c.classList.remove('open'));
+  if (!isOpen) card.classList.add('open');
+}
+
+// ─── Scroll reveal ───
+const observer = new IntersectionObserver((entries) => {
+  entries.forEach(e => {
+    if (e.isIntersecting) {
+      e.target.classList.add('visible');
+    }
+  });
+}, { threshold: 0.08 });
+
+document.querySelectorAll('.reveal').forEach(el => observer.observe(el));
+
+// ─── Nav dots ───
+const sections = ['hero', 'papers', 'mapping', 'insight'];
+const dots = document.querySelectorAll('.nav-dot');
+
+dots.forEach((dot, i) => {
+  dot.addEventListener('click', () => {
+    document.getElementById(sections[i]).scrollIntoView({ behavior: 'smooth' });
+  });
+});
+
+const sectionObserver = new IntersectionObserver((entries) => {
+  entries.forEach(e => {
+    if (e.isIntersecting) {
+      const idx = sections.indexOf(e.target.id);
+      dots.forEach((d, i) => d.classList.toggle('active', i === idx));
+    }
+  });
+}, { threshold: 0.4 });
+
+sections.forEach(id => {
+  const el = document.getElementById(id);
+  if (el) sectionObserver.observe(el);
+});
+</script>
+</body>
+</html>
